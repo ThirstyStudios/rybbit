@@ -1,0 +1,31 @@
+name: XBert image export
+
+# XBert: the fork's container packages are private, so the VM takes the amd64
+# images as files on this public repo's release for the version, with no login.
+# Push the tag xbert-export-<version> after Docker Publish has built <version>.
+on:
+  push:
+    tags: ["xbert-export-*"]
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export the amd64 images as release files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#xbert-export-}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for i in rybbit-backend rybbit-client; do
+            docker pull --platform linux/amd64 "ghcr.io/thirstystudios/$i:$VERSION"
+            docker save "ghcr.io/thirstystudios/$i:$VERSION" | gzip -1 > "$i-$VERSION-amd64.tar.gz"
+          done
+          sha256sum ./*.tar.gz > SHA256SUMS
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$VERSION" \
+            --notes "XBert: Microsoft sign-in on Rybbit, source on branch xbert/v2.9.3." ./*.tar.gz SHA256SUMS
