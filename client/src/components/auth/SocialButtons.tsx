@@ -17,9 +17,7 @@ interface SocialButtonsProps {
 export function SocialButtons({ onError, callbackURL, mode = "signin", className = "" }: SocialButtonsProps) {
   const t = useExtracted();
 
-  if (!IS_CLOUD) return null;
-
-  const handleSocialAuth = async (provider: "google" | "github" | "twitter") => {
+  const handleSocialAuth = async (provider: "google" | "github" | "twitter" | "microsoft") => {
     try {
       await authClient.signIn.social({
         provider,
@@ -31,6 +29,34 @@ export function SocialButtons({ onError, callbackURL, mode = "signin", className
       onError(String(error));
     }
   };
+
+  const divider = (
+    <div className="relative flex items-center text-xs uppercase">
+      <div className="flex-1 border-t border-neutral-200 dark:border-neutral-800" />
+      <span className="px-3 text-muted-foreground">{t("Or continue with email")}</span>
+      <div className="flex-1 border-t border-neutral-200 dark:border-neutral-800" />
+    </div>
+  );
+
+  // XBert: self-hosted sign-in with the company's Microsoft account.
+  if (!IS_CLOUD) {
+    return (
+      <>
+        <div className={`flex flex-col gap-2 ${className}`}>
+          <Button type="button" onClick={() => handleSocialAuth("microsoft")} className="h-11">
+            <svg width="16" height="16" viewBox="0 0 21 21" aria-hidden="true">
+              <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+              <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+              <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+              <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+            </svg>
+            Continue with Microsoft
+          </Button>
+        </div>
+        {divider}
+      </>
+    );
+  }
 
   return (
     <>
@@ -44,11 +70,7 @@ export function SocialButtons({ onError, callbackURL, mode = "signin", className
           {t("Continue with GitHub")}
         </Button>
       </div>
-      <div className="relative flex items-center text-xs uppercase">
-        <div className="flex-1 border-t border-neutral-200 dark:border-neutral-800" />
-        <span className="px-3 text-muted-foreground">{t("Or continue with email")}</span>
-        <div className="flex-1 border-t border-neutral-200 dark:border-neutral-800" />
-      </div>
+      {divider}
     </>
   );
 }

@@ -161,6 +161,10 @@ export default function Page() {
             >
               {t("Open source web analytics powered by Rybbit")}
             </a>
+            {" · "}
+            <a href="https://github.com/ThirstyStudios/rybbit/tree/xbert/v2.9.3" target="_blank" rel="noopener">
+              Source code
+            </a>
           </div>
         )}
       </div>

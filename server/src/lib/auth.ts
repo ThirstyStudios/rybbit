@@ -280,6 +280,29 @@ export const auth = betterAuth({
       clientId: process.env.GITHUB_CLIENT_ID!,
       clientSecret: process.env.GITHUB_CLIENT_SECRET!,
     },
+    // XBert: sign in with the company's Microsoft account (one Entra tenant).
+    // Only people who already have a Rybbit account can sign in this way: their
+    // email is the token's preferred_username (the UPN), and no account is ever
+    // created from a Microsoft sign-in. Without a tenant ID it stays off, so it
+    // can never fall back to the "common" (any tenant) endpoint.
+    ...(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_TENANT_ID
+      ? {
+          microsoft: {
+            clientId: process.env.MICROSOFT_CLIENT_ID,
+            clientSecret: process.env.MICROSOFT_CLIENT_SECRET!,
+            tenantId: process.env.MICROSOFT_TENANT_ID,
+            disableImplicitSignUp: true,
+            disableProfilePhoto: true,
+            mapProfileToUser: profile => ({ email: String(profile.preferred_username ?? "").toLowerCase() }),
+          },
+        }
+      : {}),
+  },
+  account: {
+    accountLinking: {
+      // XBert: link a Microsoft sign-in to the existing account with the same email.
+      trustedProviders: ["microsoft"],
+    },
   },
   user: {
     additionalFields: {
