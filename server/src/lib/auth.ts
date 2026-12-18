@@ -284,13 +284,18 @@ export const auth = betterAuth({
     // Only people who already have a Rybbit account can sign in this way: their
     // email is the token's preferred_username (the UPN), and no account is ever
     // created from a Microsoft sign-in. Without a tenant ID it stays off, so it
-    // can never fall back to the "common" (any tenant) endpoint.
+    // can never fall back to the "common" (any tenant) endpoint. It asks only for
+    // openid, profile and email, the permissions the app already has: staff can't
+    // consent to anything themselves, so User.Read or offline_access (the library's
+    // defaults) would send every sign-in to an admin consent request.
     ...(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_TENANT_ID
       ? {
           microsoft: {
             clientId: process.env.MICROSOFT_CLIENT_ID,
             clientSecret: process.env.MICROSOFT_CLIENT_SECRET!,
             tenantId: process.env.MICROSOFT_TENANT_ID,
+            disableDefaultScope: true,
+            scope: ["openid", "profile", "email"],
             disableImplicitSignUp: true,
             disableProfilePhoto: true,
             mapProfileToUser: profile => ({ email: String(profile.preferred_username ?? "").toLowerCase() }),
