@@ -235,6 +235,12 @@ const pluginList = [
     : []),
 ];
 
+// XBert: with Microsoft configured, Entra is the only way in. No passwords; a
+// person Entra lets in (the app requires assignment) gets an account and the
+// organisation MICROSOFT_ORGANIZATION_ID on their first sign-in; a session ends
+// 24 hours after that sign-in, never extended, so a leaver is out within a day.
+const MICROSOFT_ONLY = Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_TENANT_ID);
+
 export const auth = betterAuth({
   basePath: "/api/auth",
   baseURL: getAuthBaseUrl(),
@@ -253,8 +259,9 @@ export const auth = betterAuth({
     user: process.env.POSTGRES_USER,
     password: process.env.POSTGRES_PASSWORD,
   }),
+  ...(MICROSOFT_ONLY ? { session: { expiresIn: 60 * 60 * 24, updateAge: 60 * 60 * 48 } } : {}),
   emailAndPassword: {
-    enabled: true,
+    enabled: !MICROSOFT_ONLY,
     // Disable email verification for now
     requireEmailVerification: false,
     disableSignUp: DISABLE_SIGNUP,
@@ -281,10 +288,9 @@ export const auth = betterAuth({
       clientSecret: process.env.GITHUB_CLIENT_SECRET!,
     },
     // XBert: sign in with the company's Microsoft account (one Entra tenant).
-    // Only people who already have a Rybbit account can sign in this way: their
-    // email is the token's preferred_username (the UPN), and no account is ever
-    // created from a Microsoft sign-in. Without a tenant ID it stays off, so it
-    // can never fall back to the "common" (any tenant) endpoint. It asks only for
+    // The email is the token's preferred_username (the UPN). Without a tenant ID
+    // it stays off, so it can never fall back to the "common" (any tenant)
+    // endpoint. It asks only for
     // openid, profile and email, the permissions the app already has: staff can't
     // consent to anything themselves, so User.Read or offline_access (the library's
     // defaults) would send every sign-in to an admin consent request.
@@ -296,7 +302,6 @@ export const auth = betterAuth({
             tenantId: process.env.MICROSOFT_TENANT_ID,
             disableDefaultScope: true,
             scope: ["openid", "profile", "email"],
-            disableImplicitSignUp: true,
             disableProfilePhoto: true,
             mapProfileToUser: profile => ({ email: String(profile.preferred_username ?? "").toLowerCase() }),
           },
@@ -365,8 +370,19 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        after: async u => {
+        after: async (u, ctx) => {
           authLogger.info({ userId: u.id }, "User created");
+          // XBert: a first Microsoft sign-in joins the organisation as a member with
+          // every site. Create User (no endpoint path) adds its own membership.
+          if (process.env.MICROSOFT_ORGANIZATION_ID && ctx?.path?.startsWith("/callback/")) {
+            await db.insert(member).values({
+              id: crypto.randomUUID().replace(/-/g, ""),
+              organizationId: process.env.MICROSOFT_ORGANIZATION_ID,
+              userId: u.id,
+              role: "member",
+              createdAt: new Date().toISOString(),
+            });
+          }
           const users = await db.select().from(schema.user).orderBy(asc(user.createdAt));
 
           // If this is the first user, make them an admin

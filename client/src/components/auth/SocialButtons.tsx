@@ -53,7 +53,6 @@ export function SocialButtons({ onError, callbackURL, mode = "signin", className
             Continue with Microsoft
           </Button>
         </div>
-        {divider}
       </>
     );
   }

@@ -87,6 +87,9 @@ export default function Page() {
           <h1 className="text-lg text-neutral-600 dark:text-neutral-300 mb-6">{t("Welcome back")}</h1>
           <div className="flex flex-col gap-4">
             <SocialButtons onError={setError} />
+            {/* XBert: self-hosted sign-in is Microsoft only. */}
+            {!IS_CLOUD && <AuthError error={error} title={t("Error Logging In")} />}
+            {IS_CLOUD && (
             <form onSubmit={handleSubmit}>
               <div className="flex flex-col gap-4">
                 <AuthInput
@@ -136,8 +139,9 @@ export default function Page() {
                 <AuthError error={error} title={t("Error Logging In")} />
               </div>
             </form>
+            )}
 
-            {(!configs?.disableSignup || !isLoadingConfigs) && (
+            {IS_CLOUD && (!configs?.disableSignup || !isLoadingConfigs) && (
               <div className="text-center text-sm">
                 {t("Don't have an account?")}{" "}
                 <Link
